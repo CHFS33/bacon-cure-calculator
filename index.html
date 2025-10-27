@@ -1,0 +1,270 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Bacon Cure Calculator – Metric</title>
+  <meta name="theme-color" content="#111113" />
+  <link rel="manifest" href="manifest.webmanifest">
+  <style>
+    :root{
+      /* Greyscale, high-contrast */
+      --bg1:#0a0a0a; --bg2:#111113; --fg:#e8e8e8; --muted:#9a9a9a;
+      --card:#151515; --border:#242424; --shadow:rgba(0,0,0,.45);
+      --focus:#3a3a3a; --ok:#cfcfcf; --accent:#d0d0d0;
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%}
+    body{margin:0; font-family:system-ui,-apple-system,Segoe UI,Roboto,Ubuntu,Cantarell,Noto Sans,Arial,sans-serif; color:var(--fg);
+      background: radial-gradient(1200px 800px at 10% 0%, #1b1b1b 0%, transparent 60%),
+                 radial-gradient(900px 700px at 90% 100%, #1a1a1a 0%, transparent 60%),
+                 linear-gradient(180deg, var(--bg1), var(--bg2));}
+    .wrap{max-width:1100px; margin:0 auto; padding:22px}
+    header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px}
+    h1{margin:0;font-size:clamp(20px,3.4vw,30px); letter-spacing:.4px}
+    .sub{color:var(--muted); font-size:.92rem}
+
+    .toolbar{display:flex; gap:8px; flex-wrap:wrap}
+    .btn{--b:#2a2a2a; --bg:#131313; --bg2:#1a1a1a; color:var(--fg); border:1px solid var(--b); background:linear-gradient(180deg, var(--bg), var(--bg2)); border-radius:12px; padding:.55rem .85rem; cursor:pointer}
+    .btn:hover{filter:brightness(1.08)}
+    .btn:active{transform:translateY(1px)}
+    .pill{display:inline-flex;align-items:center;gap:8px;padding:.35rem .6rem;border-radius:999px;border:1px solid #262626;background:#151515;color:var(--muted);font-size:.85rem}
+
+    .grid{display:grid; gap:16px}
+    .panel{background:color-mix(in oklab, var(--card) 90%, #ffffff 10%); border:1px solid var(--border); border-radius:16px; padding:16px; box-shadow:0 20px 40px var(--shadow); backdrop-filter: blur(6px)}
+    label{font-size:.9rem; color:var(--muted); display:block; margin-bottom:6px}
+    input[type="number"], input[type="text"]{width:100%; padding:.85rem 1rem; border-radius:12px; border:1px solid #2a2a2a; background:#0f0f10; color:var(--fg); font-size:1rem}
+    input:focus{outline:2px solid var(--focus); border-color:transparent}
+    .stack{display:grid; gap:10px}
+
+    /* Responsive card stack for slabs */
+    .slabs{display:grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap:12px}
+    .slab{background:#121212; border:1px solid #1f1f1f; border-radius:14px; padding:14px; position:relative}
+    .slab h3{margin:0 0 8px 0; font-size:1rem; letter-spacing:.2px}
+    .row{display:flex; gap:8px; align-items:center; flex-wrap:wrap}
+    .val{font-variant-numeric:tabular-nums}
+    .bar{height:6px; border-radius:999px; background:#0e0e0e; border:1px solid #202020; overflow:hidden; margin-top:8px}
+    .bar span{display:block; height:100%; width:0; background:linear-gradient(90deg, #fff, #bdbdbd)}
+    .x{margin-left:auto}
+
+    .ratios{display:grid; grid-template-columns: repeat(4, 1fr); gap:8px}
+    .ratios .cell{background:#121212; border:1px solid #1e1e1e; border-radius:12px; padding:10px}
+    .ratios input{padding:.6rem .7rem}
+
+    @media (max-width: 740px){ .ratios{grid-template-columns:1fr 1fr} }
+
+    /* Listening UI */
+    .listen{position:fixed; inset:auto 0 0 0; background:rgba(0,0,0,.6); backdrop-filter:blur(4px); display:flex; align-items:center; justify-content:center; padding:18px; gap:12px; border-top:1px solid #2a2a2a; transform:translateY(110%); transition:transform .2s ease-out}
+    .listen.show{transform:translateY(0)}
+    .mic{width:44px; height:44px; border-radius:50%; border:1px solid #2a2a2a; display:grid; place-items:center; position:relative}
+    .pulse::after{content:""; position:absolute; inset:-6px; border-radius:50%; border:1px solid #3a3a3a; animation:pulse 1.2s infinite ease-in-out}
+    @keyframes pulse { 0%{opacity:.2; transform:scale(1)} 60%{opacity:.55; transform:scale(1.14)} 100%{opacity:0; transform:scale(1.2)} }
+    .listen .txt{display:flex; flex-direction:column}
+    .listen .txt strong{font-size:1.05rem}
+    .listen .txt span{color:var(--muted); font-size:.9rem}
+    .listen .btn{margin-left:auto}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div>
+        <h1>🥓 Bacon Cure Calculator</h1>
+        <div class="sub">Metric • Greyscale • Auto-updating • Multi-slab • Voice input</div>
+      </div>
+      <div class="toolbar">
+        <!-- <span class="pill">Installable (PWA-ready)</span> -->
+        <button id="copyAll" class="btn">Copy all</button>
+        <button id="printBtn" class="btn">Print</button>
+      </div>
+    </header>
+
+    <!-- Ratios panel -->
+    <section class="panel grid">
+      <strong>Ratios</strong>
+      <div class="ratios" id="ratios">
+        <div class="cell"><label>Salt %</label><input id="saltPct" type="number" min="0" max="100" step="0.01" value="2.25"></div>
+        <div class="cell"><label>Celery salt %</label><input id="celeryPct" type="number" min="0" max="100" step="0.01" value="0.25"></div>
+        <div class="cell"><label>Brown sugar %</label><input id="sugarPct" type="number" min="0" max="100" step="0.01" value="1.50"></div>
+        <div class="cell"><label>Total %</label><input id="totalPct" type="text" value="4.00" readonly></div>
+      </div>
+      <div class="row">
+        <button id="resetRatios" class="btn">Reset to House</button>
+        <span class="sub">House: salt 2.25% • celery 0.25% • sugar 1.5%</span>
+      </div>
+    </section>
+
+    <!-- Input + voice -->
+    <section class="panel stack">
+      <div class="row">
+        <div style="flex:1 1 280px">
+          <label for="belly">Add pork belly (grams)</label>
+          <input id="belly" type="number" min="0" step="1" placeholder="e.g., 1200" />
+        </div>
+        <button id="addSlab" class="btn">Add slab</button>
+        <button id="voiceBtn" class="btn" title="Say a number like 'twelve hundred grams'">🎤 Voice</button>
+      </div>
+      <div class="slabs" id="slabs"></div>
+      <div class="row">
+        <button id="clearAll" class="btn">Clear all</button>
+        <span class="sub">Tip: tap a slab's grams to edit; bars show ingredient proportions for that slab.</span>
+      </div>
+    </section>
+  </div>
+
+  <!-- Listening indicator -->
+  <div id="listening" class="listen" role="status" aria-live="polite">
+    <div class="mic pulse">🎤</div>
+    <div class="txt">
+      <strong>Listening…</strong>
+      <span>Say a number of grams (e.g., "twelve hundred")</span>
+    </div>
+    <button id="cancelListen" class="btn">Cancel</button>
+  </div>
+
+  <script>
+    // ---------- State ----------
+    const HOUSE = { saltPct: 2.25, celeryPct: 0.25, sugarPct: 1.50 };
+    let ratios = { ...HOUSE };
+    let slabs = []; // {id, grams}
+
+    // ---------- Helpers ----------
+    const $ = (id)=>document.getElementById(id);
+    const uid = ()=>crypto.randomUUID();
+    const fmt = (n)=>Number(n).toFixed(1);
+
+    function compute(grams){
+      const g = Number(grams)||0;
+      const salt = g * (ratios.saltPct/100);
+      const celery = g * (ratios.celeryPct/100);
+      const sugar = g * (ratios.sugarPct/100);
+      const total = salt + celery + sugar;
+      return {salt, celery, sugar, total};
+    }
+
+    function totalPct(){ return (ratios.saltPct + ratios.celeryPct + ratios.sugarPct).toFixed(2); }
+
+    // ---------- Render ----------
+    function render(){
+      // update total %
+      $('totalPct').value = totalPct();
+
+      // slabs
+      const container = $('slabs');
+      container.innerHTML = '';
+      slabs.forEach(s => {
+        const { salt, celery, sugar, total } = compute(s.grams);
+        const card = document.createElement('div');
+        card.className = 'slab';
+        card.innerHTML = `
+          <div class="row">
+            <h3>Slab</h3>
+            <span class="x sub">${s.id.slice(0,4)}</span>
+          </div>
+          <label>Grams</label>
+          <input class="grams" type="number" min="0" step="1" value="${s.grams}" />
+          <div class="row" style="margin-top:8px">
+            <div class="sub">Salt</div><div class="val">${fmt(salt)} g</div>
+          </div>
+          <div class="bar" aria-hidden="true"><span style="width:${(salt/total*100)||0}%"></span></div>
+          <div class="row" style="margin-top:6px">
+            <div class="sub">Celery</div><div class="val">${fmt(celery)} g</div>
+          </div>
+          <div class="bar" aria-hidden="true"><span style="width:${(celery/total*100)||0}%"></span></div>
+          <div class="row" style="margin-top:6px">
+            <div class="sub">Sugar</div><div class="val">${fmt(sugar)} g</div>
+          </div>
+          <div class="bar" aria-hidden="true"><span style="width:${(sugar/total*100)||0}%"></span></div>
+          <div class="row" style="margin-top:10px">
+            <strong>Total mix</strong><div class="val">${fmt(total)} g</div>
+            <button class="btn x del">Remove</button>
+          </div>
+        `;
+        // events
+        card.querySelector('.grams').addEventListener('input', (e)=>{
+          s.grams = Number(e.target.value)||0; render();
+        });
+        card.querySelector('.del').addEventListener('click', ()=>{
+          slabs = slabs.filter(x=>x.id!==s.id); render();
+        });
+        container.appendChild(card);
+      });
+    }
+
+    // ---------- Events ----------
+    $('addSlab').addEventListener('click', ()=>{
+      const grams = Number($('belly').value);
+      if(!grams || grams<=0) return alert('Enter grams');
+      slabs = [{ id: uid(), grams }, ...slabs];
+      $('belly').value = '';
+      render();
+    });
+
+    $('clearAll').addEventListener('click', ()=>{ slabs = []; render(); });
+
+    // Ratio controls
+    $('saltPct').addEventListener('input', (e)=>{ ratios.saltPct = Number(e.target.value)||0; render(); });
+    $('celeryPct').addEventListener('input', (e)=>{ ratios.celeryPct = Number(e.target.value)||0; render(); });
+    $('sugarPct').addEventListener('input', (e)=>{ ratios.sugarPct = Number(e.target.value)||0; render(); });
+    $('resetRatios').addEventListener('click', ()=>{ ratios = {...HOUSE}; $('saltPct').value=HOUSE.saltPct; $('celeryPct').value=HOUSE.celeryPct; $('sugarPct').value=HOUSE.sugarPct; render(); });
+
+    // Copy all
+    $('copyAll').addEventListener('click', ()=>{
+      const lines = [];
+      lines.push(`Ratios: salt ${ratios.saltPct}% • celery ${ratios.celeryPct}% • sugar ${ratios.sugarPct}% (total ${totalPct()}%)`);
+      slabs.forEach((s,i)=>{ const {salt, celery, sugar, total} = compute(s.grams); lines.push(`Slab ${i+1} (${s.grams} g) → Salt ${fmt(salt)} g • Celery ${fmt(celery)} g • Sugar ${fmt(sugar)} g • Total ${fmt(total)} g`); });
+      const text = lines.join('\n');
+      navigator.clipboard?.writeText(text).then(()=>alert('Copied.')).catch(()=>alert(text));
+    });
+
+    // Print
+    $('printBtn').addEventListener('click', ()=>window.print());
+
+    // Voice input (Web Speech API) + Listening UI
+    const voiceBtn = $('voiceBtn');
+    const listenBar = $('listening');
+    const cancelListen = $('cancelListen');
+    let recognizer;
+    let listening = false;
+
+    function showListening(){ listenBar.classList.add('show'); listening = true; }
+    function hideListening(){ listenBar.classList.remove('show'); listening = false; }
+
+    if('webkitSpeechRecognition' in window || 'SpeechRecognition' in window){
+      const Rec = window.SpeechRecognition || window.webkitSpeechRecognition;
+      recognizer = new Rec();
+      recognizer.lang = 'en-US';
+      recognizer.interimResults = false;
+      recognizer.maxAlternatives = 1;
+
+      voiceBtn.addEventListener('click', ()=>{ try{ recognizer.start(); showListening(); }catch(e){ /* ignore */ } });
+      cancelListen.addEventListener('click', ()=>{ try{ recognizer.abort(); }catch(e){} hideListening(); });
+
+      recognizer.onend = ()=>{ hideListening(); };
+      recognizer.onerror = ()=>{ hideListening(); };
+      recognizer.onresult = (e)=>{
+        const transcript = (e.results[0][0].transcript||'').toLowerCase();
+        const num = parseFloat(transcript.replace(/[^0-9.]/g,''));
+        if(Number.isFinite(num)){
+          $('belly').value = Math.round(num);
+          $('addSlab').click();
+        } else {
+          alert(`Heard: "${transcript}". Please say a number of grams.`);
+        }
+      };
+    }else{
+      voiceBtn.disabled = true; voiceBtn.title = 'Voice not supported on this browser';
+    }
+
+    // PWA: service worker registration
+    if('serviceWorker' in navigator){
+      navigator.serviceWorker.register('./sw.js').catch(()=>{/* ignore */});
+    }
+
+    // Init
+    render();
+  </script>
+
+  
+</body>
+</html>
